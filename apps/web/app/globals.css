@@ -736,9 +736,17 @@ button { cursor: pointer; }
   z-index: 2;
 }
 
-.card:hover .card-quick-copy {
+.card:hover .card-quick-copy,
+.card:focus-within .card-quick-copy {
   opacity: 1;
   transform: translateY(0);
+}
+
+@media (hover: none) {
+  .card .card-quick-copy {
+    opacity: 0.92;
+    transform: translateY(0);
+  }
 }
 
 .card-quick-copy:hover {
@@ -1132,8 +1140,10 @@ button { cursor: pointer; }
 
 .results-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .results-header h4 {
@@ -1188,8 +1198,10 @@ button { cursor: pointer; }
 
 .step-card-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
   margin-bottom: 8px;
 }
 
@@ -1486,6 +1498,19 @@ button { cursor: pointer; }
 
 @media (max-width: 860px) {
   .shot-modal-content { grid-template-columns: 1fr; overflow-y: auto; }
+  .shot-modal-image-stage { min-height: 220px; padding: 14px; }
+  .shot-modal-sidebar {
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 18px;
+    overflow-y: visible;
+  }
+}
+
+.settings-engine-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 .shot-modal-image-stage {
@@ -1683,6 +1708,22 @@ button { cursor: pointer; }
 
   .agent-tier-badge {
     display: none;
+  }
+
+  .agent-studio-panel {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: 76px;
+    max-height: 82vh;
+  }
+
+  .agent-mode-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .settings-engine-grid {
+    grid-template-columns: 1fr;
   }
 }
 

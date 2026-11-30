@@ -576,8 +576,8 @@ export default function Page() {
             <div className="exec-col">
               <h3>How Shelf works</h3>
               <p>
-                Local-first visual memory: OCR tokens + bounding boxes, dense text (`bge-small`), and CLIP visuals
-                fused with Reciprocal Rank Fusion (`k=60`). Nothing leaves this device by default.
+                Local-first visual memory: OCR tokens + bounding boxes, dense text (<code>bge-small</code>), and CLIP visuals
+                fused with Reciprocal Rank Fusion (<code>k=60</code>). Nothing leaves this device by default.
               </p>
             </div>
             <div className="exec-col">

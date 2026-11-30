@@ -117,7 +117,7 @@ export default function SettingsModal({ isOpen, onClose, onKeySaved }) {
           </div>
 
           {/* Engine Cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div className="settings-engine-grid">
             <div style={{
               padding: "12px",
               borderRadius: "12px",

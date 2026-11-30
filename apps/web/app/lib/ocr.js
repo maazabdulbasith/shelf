@@ -37,37 +37,67 @@ function resizeImageForOcr(dataUrl, maxDim = 1000, quality = 0.75) {
   });
 }
 
+const STOP_WORDS = new Set([
+  "the", "and", "for", "with", "from", "this", "that", "your", "have",
+  "png", "jpg", "jpeg", "webp", "heic", "screenshot", "image", "img",
+]);
+
+function extractFallbackTags(text, filename, extraTag = "local-ocr") {
+  const tokens = `${text || ""} ${filename || ""}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  const unique = Array.from(new Set(tokens)).slice(0, 10);
+  if (!unique.includes(extraTag)) unique.push(extraTag);
+  return unique;
+}
+
+let tesseractScriptPromise = null;
 function loadTesseractScript() {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      resolve(null);
-      return;
-    }
-    if (window.Tesseract) {
-      resolve(window.Tesseract);
-      return;
-    }
-    const existing = document.getElementById("tesseract-cdn-script");
-    if (existing) {
-      existing.addEventListener("load", () => resolve(window.Tesseract));
-      return;
-    }
-    const script = document.createElement("script");
-    script.id = "tesseract-cdn-script";
-    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-    script.onload = () => resolve(window.Tesseract);
-    script.onerror = () => reject(new Error("Could not load Tesseract OCR"));
-    document.head.appendChild(script);
-  });
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+
+  if (!tesseractScriptPromise) {
+    tesseractScriptPromise = new Promise((resolve, reject) => {
+      const existing = document.getElementById("tesseract-cdn-script");
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.Tesseract), { once: true });
+        existing.addEventListener("error", () => {
+          tesseractScriptPromise = null;
+          existing.remove();
+          reject(new Error("Could not load Tesseract OCR"));
+        }, { once: true });
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.id = "tesseract-cdn-script";
+      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      script.onload = () => resolve(window.Tesseract);
+      script.onerror = () => {
+        tesseractScriptPromise = null;
+        script.remove();
+        reject(new Error("Could not load Tesseract OCR"));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return tesseractScriptPromise;
 }
 
 let tesseractWorkerPromise = null;
 async function getTesseractWorker() {
   if (!tesseractWorkerPromise) {
     tesseractWorkerPromise = (async () => {
-      const Tesseract = await loadTesseractScript();
-      if (!Tesseract) return null;
-      return await Tesseract.createWorker("eng");
+      try {
+        const Tesseract = await loadTesseractScript();
+        if (!Tesseract) return null;
+        return await Tesseract.createWorker("eng");
+      } catch (err) {
+        tesseractWorkerPromise = null;
+        throw err;
+      }
     })();
   }
   return tesseractWorkerPromise;
@@ -98,10 +128,13 @@ export async function runOcrOnImage(dataUrl, filename = "") {
     if (res.ok) {
       const data = await res.json();
       if (data.ok && (data.text !== undefined || data.caption)) {
+        const parsedTags = Array.isArray(data.tags) && data.tags.length > 0
+          ? data.tags
+          : extractFallbackTags(data.text, filename, data.kind || "photo");
         return {
           text: data.text || "",
           caption: data.caption,
-          tags: data.tags || [],
+          tags: parsedTags,
           kind: data.kind || "photo",
           action: data.action,
           engine: "gemini-flash",
@@ -127,6 +160,7 @@ export async function runOcrOnImage(dataUrl, filename = "") {
       caption: extractedText
         ? `Screenshot containing: ${extractedText.slice(0, 80).replace(/\s+/g, " ")}…`
         : `Screenshot: ${filename}`,
+      tags: extractFallbackTags(extractedText, filename, "local-ocr"),
       kind: "photo",
       action: null,
       engine: "tesseract-wasm",
@@ -136,6 +170,7 @@ export async function runOcrOnImage(dataUrl, filename = "") {
     return {
       text: filename.toLowerCase().replace(/[-_.]/g, " "),
       caption: `Screenshot: ${filename}`,
+      tags: [],
       kind: "photo",
       action: null,
       engine: "none",
